@@ -1,4 +1,4 @@
-#include "./shared.h"
+#include "./common.hlsli"
 
 float4 BloomTintAndScreenBlendThreshold : register(c0);
 float4 ImageAdjustments2 : register(c8);
@@ -13,30 +13,6 @@ struct PS_IN {
   float4 texcoord : TEXCOORD;
   float4 texcoord1 : TEXCOORD1;
 };
-
-float3 Sample(sampler s, float3 color, float size) {
-  color = saturate(color);
-
-  const float max_index = size - 1.f;
-  const float slice = 1.f / size;
-  const float texel_size = slice * slice;
-
-  float z_position = color.z * max_index;
-  float z_integer = floor(z_position);
-  float z_fraction = z_position - z_integer;
-
-  const float x_offset = (color.r * max_index * texel_size) + (texel_size * 0.5f);
-  const float y_offset = (color.g * max_index * slice) + (slice * 0.5f);
-  const float z_offset = z_integer * slice;
-
-  float2 uv = float2(z_offset + x_offset, y_offset);
-
-  float3 color0 = tex2D(s, uv).rgb;
-  uv.x += slice;
-  float3 color1 = tex2D(s, uv).rgb;
-
-  return lerp(color0, color1, z_fraction);
-}
 
 half4 main(PS_IN i) : COLOR {
   float4 o;
@@ -100,7 +76,7 @@ half4 main(PS_IN i) : COLOR {
   float3 untonemapped = renodx::color::gamma::Decode(untonemapped_gamma, 2.2f);
   float3 tonemapped = renodx::tonemap::renodrt::NeutralSDR(untonemapped);
   float3 tonemapped_gamma = renodx::color::gamma::Encode(tonemapped, 2.2f);
-  float3 lutted = Sample(ColorGradingLUT, tonemapped_gamma, 16.f);
+  float3 lutted = SampleColorGradingLUT(ColorGradingLUT, tonemapped_gamma, 16.f);
 
   r0h = saturate(ImageAdjustments3.x * r1 + r0h);                            // mad_sat_pp r0, c9.x, r1, r0
   r1.xyw = (r0h.xwzz * float4(14.9998999, 0.9375, 0.9375, 0.05859375)).xyw;  // mul r1.xyw, r0.xwzz, c4.xzzy
@@ -116,7 +92,7 @@ half4 main(PS_IN i) : COLOR {
   oh.xyz = r3h.xyz;                                                          // mov_pp oC0.xyz, r3
 
   float3 lutted_linear = renodx::color::gamma::DecodeSafe(lutted, 2.2f);
-  oh.rgb = renodx::draw::ToneMapPass(untonemapped, lutted_linear);
+  oh.rgb = ApplyToneMapPass(untonemapped, lutted_linear, ColorGradingLUT);
   oh.a = renodx::color::y::from::BT709(oh.rgb);
   oh.rgb = renodx::draw::RenderIntermediatePass(oh.rgb);
 
