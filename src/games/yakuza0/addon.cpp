@@ -13,6 +13,9 @@
 #include <embed/shaders.h>
 
 #include "../../mods/shader.hpp"
+
+#define RENODX_MODS_SWAPCHAIN_VERSION 1
+
 #include "../../mods/swapchain.hpp"
 #include "../../templates/settings.hpp"
 #include "../../utils/date.hpp"
